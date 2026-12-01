@@ -665,7 +665,8 @@ function actualizarEstadoEquipos(mensaje) {
   const estado = document.getElementById("teams-assignment-status");
   estado.innerText = sesionSoloLectura ? mensajeSesionSoloLectura() : mensaje;
   estado.classList.toggle("is-pinned", equiposActualesFijados);
-  document.getElementById("btn-random-teams").disabled = !claveSesionEquipos || sesionSoloLectura;
+  document.getElementById("btn-random-teams").disabled =
+    !claveSesionEquipos || sesionSoloLectura || equiposActualesFijados;
   document.getElementById("btn-fix-teams").disabled =
     !claveSesionEquipos || sesionSoloLectura || equiposActualesFijados || !equiposActuales.some(equipo => equipo.length > 0);
   const registroSesion = obtenerUltimoRegistroEquipo(claveSesionEquipos);
@@ -2879,6 +2880,10 @@ function generarEquiposAleatorios() {
     alert("Este horario ya pasó. Para cambiar este registro, edítalo desde el historial de equipos.");
     return;
   }
+  if (equiposActualesFijados) {
+    alert("Desfija los equipos antes de volver a sortear.");
+    return;
+  }
   if (!grupoActivoKey || !claveSesionEquipos) {
     alert("Selecciona un grupo antes de sortear los equipos.");
     return;
@@ -2897,7 +2902,6 @@ function generarEquiposAleatorios() {
     [alumnos[i], alumnos[j]] = [alumnos[j], alumnos[i]];
   }
 
-  if (equiposActualesFijados && !desfijarSnapshotActual()) return;
   if (!reiniciarResultadosEquiposEvaluacion()) return;
   const equipos = Array.from({ length: cantidadEquipos }, () => []);
   alumnos.forEach((alumno, index) => equipos[index % cantidadEquipos].push(alumno));
