@@ -669,10 +669,9 @@ function actualizarEstadoEquipos(mensaje) {
   document.getElementById("btn-fix-teams").disabled =
     !claveSesionEquipos || sesionSoloLectura || equiposActualesFijados || !equiposActuales.some(equipo => equipo.length > 0);
   const registroSesion = obtenerUltimoRegistroEquipo(claveSesionEquipos);
-  document.getElementById("btn-reset-teams").disabled =
-    !claveSesionEquipos || sesionSoloLectura
-    || (!equiposActualesFijados && !equiposActuales.some(equipo => equipo.length > 0)
-      && !(registroSesion && registroSesion.fijado));
+  document.getElementById("btn-unfix-teams").disabled =
+    !claveSesionEquipos || sesionSoloLectura || !equiposActualesFijados
+    || !(registroSesion && registroSesion.fijado);
 }
 
 function mensajeSesionSoloLectura() {
@@ -739,7 +738,7 @@ function mostrarEquipos(equipos) {
       if (nombre !== "Sin asignar" && permiteAcomodar) {
         li.draggable = true;
         li.classList.add("team-member-draggable");
-        li.title = "Arrastra a otro equipo antes de fijar la combinación";
+        li.title = "Arrastra a otro equipo mientras la combinación esté desfijada";
         li.addEventListener("dragstart", event => {
           if (!puedeAcomodarEquiposManualmente()) {
             event.preventDefault();
@@ -781,7 +780,6 @@ function puedeAcomodarEquiposManualmente() {
     claveSesionEquipos
     && !sesionSoloLectura
     && !equiposActualesFijados
-    && resultadosEquiposActuales.size === 0
   );
 }
 
@@ -793,10 +791,18 @@ function moverAlumnoEntreEquipos(indiceOrigen, indiceDestino, alumno) {
   const indiceAlumno = equipoOrigen.indexOf(alumno);
   if (indiceAlumno === -1) return;
 
-  equipoOrigen.splice(indiceAlumno, 1);
-  equipoDestino.push(alumno);
+  const equiposAnteriores = equiposActuales;
+  const equiposActualizados = equiposActuales.map(equipo => [...equipo]);
+  equiposActualizados[indiceOrigen].splice(indiceAlumno, 1);
+  equiposActualizados[indiceDestino].push(alumno);
+  equiposActuales = equiposActualizados;
+  if (!guardarSnapshotEvaluacionSiExiste()) {
+    equiposActuales = equiposAnteriores;
+    mostrarEquipos(equiposActuales);
+    return;
+  }
   mostrarEquipos(equiposActuales);
-  actualizarEstadoEquipos("Alumno movido. Puedes seguir ajustando los equipos y fijarlos cuando termines.");
+  actualizarEstadoEquipos("Alumno movido. La evaluación se conservó; puedes seguir ajustando los equipos y fijarlos cuando termines.");
 }
 
 function fijarEquiposActuales() {
@@ -844,7 +850,7 @@ function fijarEquiposActuales() {
   renderizarHistorialEquipos();
 }
 
-function reiniciarEquiposSesion() {
+function desfijarEquiposSesion() {
   if (sesionSoloLectura) {
     alert("Este horario ya pasó. Administra sus registros desde el historial de equipos.");
     return;
@@ -852,31 +858,10 @@ function reiniciarEquiposSesion() {
   if (!claveSesionEquipos) return;
 
   const registro = obtenerUltimoRegistroEquipo(claveSesionEquipos);
-  if (registro && registro.fijado) {
-    const registroReiniciado = {
-      ...registro,
-      fijado: false,
-      evaluacion: historialEvaluacion.find(item => item.clave === claveSesionEquipos) || registro.evaluacion || null
-    };
-    if (!guardarRegistroEquipos(registroReiniciado)) return;
-    equiposActualesFijados = false;
-    registroEquiposActualId = null;
-  }
+  if (!registro || !registro.fijado || !desfijarSnapshotActual()) return;
 
-  if (!reiniciarResultadosEquiposEvaluacion()) {
-    actualizarEstadoEquipos("La combinación anterior se conservó en el historial, pero no se pudo reiniciar la evaluación.");
-    return;
-  }
-  equiposActuales = [];
-  equiposActualesFijados = false;
-  registroEquiposActualId = null;
-  mostrarEquipos([]);
-  guardarSnapshotEvaluacionSiExiste();
-  actualizarEstadoEquipos(
-    registro
-      ? "Equipos reiniciados para esta sesión. El registro anterior sigue en el historial."
-      : "Sorteo reiniciado. Puedes generar y fijar una combinación nueva."
-  );
+  mostrarEquipos(equiposActuales);
+  actualizarEstadoEquipos("Equipos desfijados. Puedes mover alumnos sin perder la evaluación y volver a fijarlos.");
   renderizarHistorialEquipos();
 }
 
