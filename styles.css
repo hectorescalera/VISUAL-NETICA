@@ -660,7 +660,7 @@ select {
 
 .teams-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  grid-template-columns: repeat(var(--team-count, 7), minmax(0, 1fr));
   gap: 6px;
   flex: 0 0 auto;
   align-content: start;
@@ -879,6 +879,7 @@ body.theme-christmas .christmas-lights {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 4px;
   min-width: 0;
   font-size: 0.66rem;
@@ -911,7 +912,15 @@ body.theme-christmas .christmas-lights {
 
 .team-member-name {
   min-width: 0;
+  flex: 1 1 64px;
   overflow-wrap: anywhere;
+}
+
+.team-title > span:first-child {
+  max-width: calc(100% - 44px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .attendance-marker {
@@ -1011,6 +1020,8 @@ body.theme-christmas .christmas-lights {
 .grade-controls {
   display: inline-flex;
   flex: 0 0 auto;
+  max-width: 100%;
+  flex-wrap: wrap;
   align-items: center;
   gap: 3px;
   margin-left: 3px;
@@ -2112,6 +2123,10 @@ body.teams-expanded .session-title {
 
   body.teams-expanded .dashboard-container {
     overflow-y: visible;
+  }
+
+  .teams-grid {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   }
 }
 

@@ -463,6 +463,7 @@ function toggleSeccionEquipos() {
 
 function actualizarEquipos(cantidad, conservarAlumnos = true) {
   const grid = document.getElementById("teams-grid-content");
+  grid.style.setProperty("--team-count", String(cantidad));
   const equiposCompletos = grid.children.length === cantidad
     && Array.from(grid.children).every(card => {
       const lista = card.querySelector(".team-members-list");
@@ -686,6 +687,7 @@ function mensajeSesionSoloLectura() {
 
 function mostrarEquipos(equipos) {
   const grid = document.getElementById("teams-grid-content");
+  grid.style.setProperty("--team-count", String(cantidadEquipos));
   grid.innerHTML = "";
   document.getElementById("teams-title").innerText = `EQUIPOS DE TRABAJO (${cantidadEquipos} EQUIPOS)`;
   const permiteAcomodar = puedeAcomodarEquiposManualmente();
