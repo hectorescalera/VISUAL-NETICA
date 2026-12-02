@@ -171,7 +171,11 @@ function revisarHorarioAutomatico(ahora = new Date()) {
   grupoHorarioAutomaticoKey = siguienteGrupoHorarioKey;
 
   if (grupoEnHorario) {
-    solicitarCambioGrupo(grupoEnHorario.id, false);
+    if (grupoEnHorario.id === grupoActivoKey) {
+      sortearInicialSesionAutomaticaSiNecesario();
+    } else {
+      solicitarCambioGrupo(grupoEnHorario.id, false);
+    }
   }
 }
 
@@ -309,6 +313,16 @@ function aplicarCambioGrupo(grupoKey, seleccionManual = false) {
   document.getElementById("end-time").innerText = formatearHoraCorta(horaFinClase);
 
   actualizarReloj();
+
+  if (!seleccionManual) sortearInicialSesionAutomaticaSiNecesario();
+}
+
+function sortearInicialSesionAutomaticaSiNecesario() {
+  if (!sesionSoloLectura
+    && !equiposActualesFijados
+    && !equiposActuales.some(equipo => equipo.length > 0)) {
+    generarEquiposAleatorios(true);
+  }
 }
 
 function crearFechaHorario(fecha, hora) {
@@ -462,6 +476,11 @@ function toggleSeccionEquipos() {
 }
 
 function actualizarEquipos(cantidad, conservarAlumnos = true) {
+  if (equiposActualesFijados) {
+    mostrarEquipos(equiposActuales);
+    return;
+  }
+
   const grid = document.getElementById("teams-grid-content");
   grid.style.setProperty("--team-count", String(cantidad));
   const equiposCompletos = grid.children.length === cantidad
@@ -591,14 +610,14 @@ function crearClaveSesionEquipos(grupo, fecha) {
 function cargarEquiposSesionActual() {
   const registro = obtenerUltimoRegistroEquipo(claveSesionEquipos);
   const cantidadCoincide = registro && registro.cantidadEquipos === cantidadEquipos;
-  equiposActualesFijados = Boolean(registro && registro.fijado && cantidadCoincide);
+  equiposActualesFijados = Boolean(registro && registro.fijado);
   registroEquiposActualId = equiposActualesFijados ? registro.id : null;
   equiposActuales = equiposActualesFijados ? registro.equipos.map(equipo => [...equipo]) : [];
   mostrarEquipos(equiposActuales);
 
-  if (registro && registro.fijado && !cantidadCoincide) {
+  if (equiposActualesFijados && !cantidadCoincide) {
     actualizarEstadoEquipos(
-      `Esta sesión tiene un registro con ${registro.cantidadEquipos} equipos. Sortéalos de nuevo para usar los ${cantidadEquipos} actuales.`
+      `Esta sesión conserva sus equipos fijados (${registro.cantidadEquipos}). La cantidad configurada es ${cantidadEquipos}.`
     );
   } else if (equiposActualesFijados) {
     actualizarEstadoEquipos("Equipos fijados para esta sesión.");
@@ -687,12 +706,15 @@ function mensajeSesionSoloLectura() {
 
 function mostrarEquipos(equipos) {
   const grid = document.getElementById("teams-grid-content");
-  grid.style.setProperty("--team-count", String(cantidadEquipos));
+  const cantidadMostrar = equiposActualesFijados && equipos.length
+    ? equipos.length
+    : cantidadEquipos;
+  grid.style.setProperty("--team-count", String(cantidadMostrar));
   grid.innerHTML = "";
-  document.getElementById("teams-title").innerText = `EQUIPOS DE TRABAJO (${cantidadEquipos} EQUIPOS)`;
+  document.getElementById("teams-title").innerText = `EQUIPOS DE TRABAJO (${cantidadMostrar} EQUIPOS)`;
   const permiteAcomodar = puedeAcomodarEquiposManualmente();
 
-  for (let n = 1; n <= cantidadEquipos; n++) {
+  for (let n = 1; n <= cantidadMostrar; n++) {
     const card = document.createElement("div");
     card.className = "team-card";
 
@@ -2875,17 +2897,18 @@ function guardarAlumnosDelGrupoActivo() {
   renderizarHistorialAsistencia();
 }
 
-function generarEquiposAleatorios() {
+function generarEquiposAleatorios(automatico = false) {
   if (sesionSoloLectura) {
-    alert("Este horario ya pasó. Para cambiar este registro, edítalo desde el historial de equipos.");
+    if (!automatico) alert("Este horario ya pasó. Para cambiar este registro, edítalo desde el historial de equipos.");
     return;
   }
-  if (equiposActualesFijados) {
-    alert("Desfija los equipos antes de volver a sortear.");
+  const registroSesion = obtenerUltimoRegistroEquipo(claveSesionEquipos);
+  if (equiposActualesFijados || (registroSesion && registroSesion.fijado)) {
+    if (!automatico) alert("Desfija los equipos antes de volver a sortear.");
     return;
   }
   if (!grupoActivoKey || !claveSesionEquipos) {
-    alert("Selecciona un grupo antes de sortear los equipos.");
+    if (!automatico) alert("Selecciona un grupo antes de sortear los equipos.");
     return;
   }
 
@@ -2893,7 +2916,8 @@ function generarEquiposAleatorios() {
   let alumnos = inputEstudiantes.split(/[,\n]/).map(name => name.trim()).filter(name => name.length > 0);
 
   if (alumnos.length === 0) {
-    alert("Agrega alumnos a la lista de este grupo antes de sortear los equipos.");
+    actualizarEstadoEquipos("Este grupo no tiene alumnos para sortear. Agrega alumnos a la lista del grupo.");
+    if (!automatico) alert("Agrega alumnos a la lista de este grupo antes de sortear los equipos.");
     return;
   }
 
@@ -2909,7 +2933,9 @@ function generarEquiposAleatorios() {
   equiposActualesFijados = false;
   mostrarEquipos(equipos);
   actualizarEstadoEquipos(
-    puedeAcomodarEquiposManualmente()
+    automatico
+      ? "Sorteo inicial automático de esta sesión. Puedes volver a sortear o ajustar los equipos mientras estén desfijados."
+      : puedeAcomodarEquiposManualmente()
       ? "Sorteo nuevo sin fijar. Arrastra alumnos para ajustar los equipos y fija la combinación cuando termines."
       : "Sorteo nuevo sin fijar. Puedes volver a sortear o guardar esta combinación."
   );
