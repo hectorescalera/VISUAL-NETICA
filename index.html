@@ -71,7 +71,7 @@
           <option value="3V_VIE">3° V (12:40 PM - 02:00 PM)</option>
         </optgroup>
       </select>
-      <button class="btn-icon-only" onclick="abrirModalConfig()" title="Configuración">⚙️</button>
+      <button class="btn-icon-only settings-gear settings-gear-main" id="btn-general-settings" onclick="abrirModalConfig()" title="Configuración general" aria-label="Configuración general"><span class="settings-gear-symbol" aria-hidden="true">⚙️</span></button>
     </div>
   </header>
 
@@ -146,7 +146,7 @@
           <button class="btn-icon-only" id="btn-fix-teams" onclick="fijarEquiposActuales()" title="Fijar equipos" aria-label="Fijar equipos" disabled>📌</button>
           <button class="btn-icon-only" id="btn-unfix-teams" onclick="desfijarEquiposSesion()" title="Desfijar equipos" aria-label="Desfijar equipos" disabled>↻</button>
           <button class="btn-icon-only" onclick="abrirHistorialEquipos()" title="Historial de equipos" aria-label="Historial de equipos">📚</button>
-          <button class="btn-icon-only" onclick="abrirConfiguracionCalificaciones()" title="Configurar calificaciones" aria-label="Configurar calificaciones">⚙️</button>
+          <button class="btn-icon-only settings-gear settings-gear-grades" id="btn-grade-settings" onclick="abrirConfiguracionCalificaciones()" title="Configuración de calificaciones" aria-label="Configuración de calificaciones"><span class="settings-gear-symbol" aria-hidden="true">⚙️</span></button>
           <button class="btn-icon-only" id="btn-close-session" onclick="cerrarSesionActual()" title="Cerrar sesión y completar datos pendientes" aria-label="Cerrar sesión y completar datos pendientes" disabled>⏹️</button>
           <button class="btn-icon-only" id="btn-attendance-mode" onclick="alternarModoAsistencia()" title="Activar toma de asistencia" aria-label="Activar toma de asistencia" aria-pressed="false">🙋</button>
           <button class="btn-icon-only" id="btn-evaluation-mode" onclick="alternarModoEvaluacion()" title="Activar evaluación" aria-label="Activar evaluación" aria-pressed="false" disabled>🏅</button>
@@ -215,6 +215,21 @@
             <button type="button" class="team-count-button" onclick="ajustarMinutosDesarme(1)" aria-label="Aumentar minutos antes de desarmar">+</button>
           </div>
         </div>
+      </div>
+      <div class="final-period-sound-setting">
+        <label class="final-period-sound-toggle" for="toggle-final-period-sound">
+          <input type="checkbox" id="toggle-final-period-sound" checked>
+          <span>Sonido final</span>
+        </label>
+        <label class="final-period-sound-profile" for="select-final-sound-profile">
+          <span>Estilo</span>
+          <select id="select-final-sound-profile">
+            <option value="soft">Suave</option>
+            <option value="balanced">Equilibrado</option>
+            <option value="bright">Llamativo</option>
+          </select>
+        </label>
+        <span class="final-period-sound-hint">Alarma al inicio + cada 30 s</span>
       </div>
 
       <div class="config-row">

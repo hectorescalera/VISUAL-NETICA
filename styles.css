@@ -261,6 +261,37 @@ select {
   transform: scale(1.05);
 }
 
+.settings-gear-main {
+  color: var(--text-main);
+}
+
+.settings-gear-grades {
+  position: relative;
+  color: var(--text-main);
+}
+
+.settings-gear-symbol {
+  display: inline-block;
+  filter: grayscale(1);
+}
+
+.settings-gear-grades .settings-gear-symbol {
+  transform: rotate(12deg);
+}
+
+.settings-gear-grades::after {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--accent-cyan);
+  box-shadow: 0 0 4px var(--accent-cyan);
+  content: "";
+  pointer-events: none;
+}
+
 /* CONTENEDOR FLEXIBLE */
 .dashboard-container {
   display: flex;
@@ -720,7 +751,7 @@ body.theme-christmas .card {
   height: 24px;
   display: none;
   justify-content: space-between;
-  opacity: 0.45;
+  opacity: 1;
   pointer-events: none;
 }
 
@@ -742,14 +773,14 @@ body.theme-christmas .christmas-lights {
 .christmas-lights span {
   position: relative;
   z-index: 1;
-  width: 11px;
-  height: 13px;
+  width: 13px;
+  height: 16px;
   margin-top: 9px;
   border-radius: 45% 45% 50% 50%;
   color: var(--holiday-red);
   background: currentColor;
-  box-shadow: 0 0 5px currentColor;
-  animation: christmas-twinkle 1.4s ease-in-out infinite alternate;
+  box-shadow: 0 0 8px 2px currentColor, 0 0 18px currentColor;
+  animation: christmas-twinkle 0.65s ease-in-out infinite alternate;
 }
 
 .christmas-lights span:nth-child(4n + 1) {
@@ -758,17 +789,17 @@ body.theme-christmas .christmas-lights {
 
 .christmas-lights span:nth-child(4n + 2) {
   color: #65c87f;
-  animation-delay: 0.45s;
+  animation-delay: 0.16s;
 }
 
 .christmas-lights span:nth-child(4n + 3) {
   color: var(--accent-cyan);
-  animation-delay: 0.8s;
+  animation-delay: 0.32s;
 }
 
 .christmas-lights span:nth-child(4n) {
   color: var(--accent-winter);
-  animation-delay: 1.15s;
+  animation-delay: 0.48s;
 }
 
 .christmas-decorations span {
@@ -794,8 +825,8 @@ body.theme-christmas .christmas-lights {
 }
 
 @keyframes christmas-twinkle {
-  from { opacity: 0.55; }
-  to { opacity: 1; }
+  from { opacity: 0.72; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1.12); }
 }
 
 .team-card {
@@ -1338,6 +1369,61 @@ body.teams-expanded .session-title {
   flex-direction: column;
   align-items: flex-start;
   gap: 5px;
+}
+
+.final-period-sound-setting {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  padding: 7px 10px;
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  background: var(--bg-dark);
+}
+
+.final-period-sound-toggle,
+.final-period-sound-profile {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.final-period-sound-toggle {
+  cursor: pointer;
+}
+
+.modal-content .final-period-sound-setting input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--accent-cyan);
+}
+
+.final-period-sound-toggle span {
+  color: var(--text-main);
+  font-weight: 700;
+}
+
+.final-period-sound-profile {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.modal-content .final-period-sound-profile select {
+  max-width: 150px;
+  padding: 5px 8px;
+  font-size: 0.8rem;
+}
+
+.final-period-sound-hint {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
 }
 
 .team-count-control {

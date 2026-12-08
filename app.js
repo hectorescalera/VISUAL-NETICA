@@ -24,6 +24,30 @@ const HORARIOS_GRUPOS = {
 };
 
 const DIAS_SEMANA = { LUN: 1, MAR: 2, MIE: 3, JUE: 4, VIE: 5 };
+const INTERVALO_AVISO_SONORO_FINAL = 30 * 1000;
+const PERFILES_SONIDO_FINAL = {
+  soft: {
+    wave: "sine",
+    alarmNotes: [523.25, 659.25, 783.99],
+    reminderNotes: [659.25, 523.25],
+    alarmVolume: 0.22,
+    reminderVolume: 0.12
+  },
+  balanced: {
+    wave: "triangle",
+    alarmNotes: [659.25, 783.99, 987.77],
+    reminderNotes: [783.99, 659.25],
+    alarmVolume: 0.32,
+    reminderVolume: 0.18
+  },
+  bright: {
+    wave: "triangle",
+    alarmNotes: [783.99, 987.77, 1174.66],
+    reminderNotes: [987.77, 783.99],
+    alarmVolume: 0.42,
+    reminderVolume: 0.24
+  }
+};
 const NOMBRES_DIAS = {
   LUN: "Lunes",
   MAR: "Martes",
@@ -113,9 +137,17 @@ let calificacionMaximaEquipo = 10;
 let calificacionPredeterminadaEquipo = 8;
 let modoEvaluacionActivo = false;
 let temporizadorGuardadoAlumnos = null;
+let contextoAudioAvisos = null;
+let alarmaDesarmePendiente = false;
+let alarmaDesarmeReproducida = false;
+let sonidoPeriodoFinalActivo = true;
+let perfilSonidoFinal = "balanced";
+let proximoAvisoSonoroFinal = null;
 
 // INICIALIZACIÓN Y CARGA DE LOCALSTORAGE
 document.addEventListener("DOMContentLoaded", () => {
+  document.addEventListener("pointerdown", prepararAudioAvisos, { once: true });
+  document.addEventListener("keydown", prepararAudioAvisos, { once: true });
   cargarHistorialEquipos();
   cargarHistorialAsistencia();
   cargarHistorialEvaluacion();
@@ -232,6 +264,9 @@ function aplicarCambioGrupo(grupoKey, seleccionManual = false) {
     document.getElementById("group-select").value = grupoActivoKey || "";
     return;
   }
+  alarmaDesarmePendiente = false;
+  alarmaDesarmeReproducida = false;
+  proximoAvisoSonoroFinal = null;
   grupoCambioPendienteKey = null;
   grupoCambioPendienteManual = false;
   document.getElementById("session-change-notice").classList.add("hidden");
@@ -350,6 +385,58 @@ function previsualizarMinutosDesarme() {
   }
 }
 
+function prepararAudioAvisos() {
+  if (!window.AudioContext || contextoAudioAvisos) return;
+
+  contextoAudioAvisos = new AudioContext();
+  contextoAudioAvisos.resume()
+    .then(() => {
+      if (alarmaDesarmePendiente && sonidoPeriodoFinalActivo) {
+        reproducirAlarmaDesarme();
+      } else {
+        alarmaDesarmePendiente = false;
+      }
+    })
+    .catch(error => console.warn("No se pudo habilitar el audio de avisos.", error));
+}
+
+function reproducirAlarmaDesarme() {
+  if (!contextoAudioAvisos || contextoAudioAvisos.state !== "running") {
+    alarmaDesarmePendiente = true;
+    return;
+  }
+
+  alarmaDesarmePendiente = false;
+  const perfil = PERFILES_SONIDO_FINAL[perfilSonidoFinal];
+  reproducirSecuenciaAviso(perfil.alarmNotes, 0.2, perfil.alarmVolume, 0.62, perfil.wave);
+}
+
+function reproducirAvisoFinal() {
+  if (!contextoAudioAvisos || contextoAudioAvisos.state !== "running") return;
+
+  const perfil = PERFILES_SONIDO_FINAL[perfilSonidoFinal];
+  reproducirSecuenciaAviso(perfil.reminderNotes, 0.16, perfil.reminderVolume, 0.42, perfil.wave);
+}
+
+function reproducirSecuenciaAviso(frecuencias, separacion, volumenMaximo, duracion, formaOnda) {
+  const ahora = contextoAudioAvisos.currentTime;
+  frecuencias.forEach((frecuencia, indice) => {
+    const inicio = ahora + indice * separacion;
+    const oscilador = contextoAudioAvisos.createOscillator();
+    const volumen = contextoAudioAvisos.createGain();
+
+    oscilador.type = formaOnda;
+    oscilador.frequency.setValueAtTime(frecuencia, inicio);
+    volumen.gain.setValueAtTime(0.0001, inicio);
+    volumen.gain.exponentialRampToValueAtTime(volumenMaximo, inicio + 0.035);
+    volumen.gain.exponentialRampToValueAtTime(0.0001, inicio + duracion);
+    oscilador.connect(volumen);
+    volumen.connect(contextoAudioAvisos.destination);
+    oscilador.start(inicio);
+    oscilador.stop(inicio + duracion + 0.02);
+  });
+}
+
 function evaluarEstadoClase(ahora) {
   const timeCard = document.getElementById("time-card");
   const statusBadge = document.getElementById("status-badge");
@@ -360,6 +447,9 @@ function evaluarEstadoClase(ahora) {
   const transcurrido = ahora - horaInicioClase;
 
   if (ahora < horaInicioClase) {
+    alarmaDesarmePendiente = false;
+    alarmaDesarmeReproducida = false;
+    proximoAvisoSonoroFinal = null;
     statusBadge.innerText = "ESPERANDO INICIO";
     actualizarClaseIndicador(statusBadge, "status-idle");
     statusBadge.style.background = "#334155";
@@ -367,6 +457,9 @@ function evaluarEstadoClase(ahora) {
     progressBar.style.width = "0%";
     timeRemainingText.innerText = formatearTiempoParaIniciar(horaInicioClase, ahora);
   } else if (ahora >= horaInicioClase && ahora < horaDesarmeClase) {
+    alarmaDesarmePendiente = false;
+    alarmaDesarmeReproducida = false;
+    proximoAvisoSonoroFinal = null;
     statusBadge.innerText = "🔨 MODO CONSTRUCCIÓN";
     actualizarClaseIndicador(statusBadge, "status-building");
     statusBadge.style.background = "var(--status-green)";
@@ -379,6 +472,21 @@ function evaluarEstadoClase(ahora) {
     const minParaDesarme = Math.ceil((horaDesarmeClase - ahora) / 60000);
     timeRemainingText.innerText = `Tiempo para desarmar: ${minParaDesarme} min`;
   } else if (ahora >= horaDesarmeClase && ahora < horaFinClase) {
+    if (!alarmaDesarmeReproducida) {
+      if (sonidoPeriodoFinalActivo) {
+        reproducirAlarmaDesarme();
+      } else {
+        alarmaDesarmePendiente = false;
+      }
+      alarmaDesarmeReproducida = true;
+      proximoAvisoSonoroFinal = ahora.getTime() + INTERVALO_AVISO_SONORO_FINAL;
+    } else if (proximoAvisoSonoroFinal === null) {
+      proximoAvisoSonoroFinal = ahora.getTime() + INTERVALO_AVISO_SONORO_FINAL;
+    }
+    if (ahora.getTime() >= proximoAvisoSonoroFinal) {
+      if (sonidoPeriodoFinalActivo) reproducirAvisoFinal();
+      proximoAvisoSonoroFinal = ahora.getTime() + INTERVALO_AVISO_SONORO_FINAL;
+    }
     statusBadge.innerText = "⚠️ HORA DE DESARMAR";
     actualizarClaseIndicador(statusBadge, "status-disassemble");
     statusBadge.style.background = "var(--alert-orange)";
@@ -391,6 +499,8 @@ function evaluarEstadoClase(ahora) {
     const minParaFin = Math.ceil((horaFinClase - ahora) / 60000);
     timeRemainingText.innerText = `¡Atención! Fin de clase en: ${minParaFin} min`;
   } else {
+    alarmaDesarmePendiente = false;
+    proximoAvisoSonoroFinal = null;
     statusBadge.innerText = "CLASE CONCLUIDA";
     actualizarClaseIndicador(statusBadge, "status-finished");
     statusBadge.style.background = "var(--alert-red)";
@@ -428,6 +538,9 @@ function limpiarRelojClase() {
   horaInicioClase = null;
   horaDesarmeClase = null;
   horaFinClase = null;
+  alarmaDesarmePendiente = false;
+  alarmaDesarmeReproducida = false;
+  proximoAvisoSonoroFinal = null;
   document.getElementById("disassemble-time").innerText = "--:--";
   document.getElementById("end-time").innerText = "--:--";
   const statusBadge = document.getElementById("status-badge");
@@ -3001,6 +3114,8 @@ function actualizarClasesBody() {
 function abrirModalConfig() {
   // Recarga el editor con lo último guardado para no sobrescribir cambios recientes
   renderizarEditorGrupos();
+  document.getElementById("toggle-final-period-sound").checked = sonidoPeriodoFinalActivo;
+  document.getElementById("select-final-sound-profile").value = perfilSonidoFinal;
   document.getElementById("config-modal").classList.remove("hidden");
 }
 
@@ -3443,6 +3558,9 @@ function guardarConfiguracion() {
 
   cantidadEquipos = cantidadIngresada;
   minutosAntesDesarme = minutosIngresados;
+  sonidoPeriodoFinalActivo = document.getElementById("toggle-final-period-sound").checked;
+  perfilSonidoFinal = document.getElementById("select-final-sound-profile").value;
+  if (!sonidoPeriodoFinalActivo) alarmaDesarmePendiente = false;
   gruposConfigurados = gruposIngresados;
   renderizarSelectorGrupos();
   renderizarEditorGrupos();
@@ -3514,6 +3632,8 @@ function guardarEnLocalStorage() {
     groups: gruposConfigurados,
     teamCount: cantidadEquipos,
     disassembleMinutes: minutosAntesDesarme,
+    finalPeriodSoundEnabled: sonidoPeriodoFinalActivo,
+    finalPeriodSoundProfile: perfilSonidoFinal,
     minimumAbsenceGrade: calificacionMinimaFalta,
     maximumAdjustmentGrade: calificacionMaximaAjustes,
     individualMinimumGrade: calificacionMinimaFalta,
@@ -3575,6 +3695,14 @@ function cargarConfiguracionGuardada() {
         minutosAntesDesarme = config.disassembleMinutes;
       }
       document.getElementById("input-disassemble-minutes").value = minutosAntesDesarme;
+      if (typeof config.finalPeriodSoundEnabled === "boolean") {
+        sonidoPeriodoFinalActivo = config.finalPeriodSoundEnabled;
+      }
+      document.getElementById("toggle-final-period-sound").checked = sonidoPeriodoFinalActivo;
+      if (Object.prototype.hasOwnProperty.call(PERFILES_SONIDO_FINAL, config.finalPeriodSoundProfile)) {
+        perfilSonidoFinal = config.finalPeriodSoundProfile;
+      }
+      document.getElementById("select-final-sound-profile").value = perfilSonidoFinal;
       if (Number.isInteger(config.individualMinimumGrade)
         && config.individualMinimumGrade >= 0
         && config.individualMinimumGrade <= 10) {
