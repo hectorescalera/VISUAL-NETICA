@@ -127,9 +127,10 @@ body {
 
 /* ENCABEZADO */
 .top-bar {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
   align-items: center;
+  gap: 12px clamp(12px, 1.5vw, 24px);
   background: var(--card-bg);
   border: 1px solid var(--card-border);
   padding: 8px 16px;
@@ -142,6 +143,7 @@ body {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
   font-weight: 700;
   font-size: 1.25rem;
 }
@@ -211,18 +213,22 @@ body:not(.theme-christmas) .christmas-tree {
 
 /* FRASE MOTIVACIONAL - MEJOR LECTURA Y CONTRASTE */
 .quote-zone p {
+  max-width: 46rem;
+  margin: 0 auto;
   font-style: italic;
   color: var(--quote-color);
   font-size: 0.95rem;
   font-weight: 500;
   text-align: center;
   letter-spacing: 0.3px;
+  line-height: 1.35;
 }
 
 .controls-zone {
   display: flex;
   gap: 8px;
   align-items: center;
+  white-space: nowrap;
 }
 
 select, button, input, textarea {
@@ -733,7 +739,7 @@ body:not(.theme-christmas) .christmas-decorations {
 
 body.theme-christmas .top-bar {
   position: relative;
-  margin-bottom: 18px;
+  margin-bottom: 28px;
   border-top: 2px solid var(--holiday-red);
   box-shadow: 0 0 18px rgba(214, 40, 40, 0.16);
 }
@@ -2089,6 +2095,7 @@ body.teams-expanded .session-title {
 
 @media (max-width: 900px) {
   .top-bar {
+    display: flex;
     flex-wrap: wrap;
     justify-content: center;
     gap: 8px 16px;
@@ -2126,7 +2133,7 @@ body.teams-expanded .session-title {
 }
 
 /* DISEÑO PARA PROYECCIÓN Y PANTALLAS ESTRECHAS */
-@media (min-width: 901px) and (max-width: 1180px) {
+@media (min-width: 901px) and (max-width: 1280px) {
   .top-bar {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
@@ -2188,7 +2195,7 @@ body.teams-expanded .session-title {
   }
 }
 
-@media (min-width: 901px) and (max-width: 1180px) and (orientation: landscape) {
+@media (min-width: 901px) and (max-width: 1280px) and (orientation: landscape) {
   .clock-display {
     font-size: clamp(3rem, 5.8vw, 3.75rem);
   }
@@ -2253,6 +2260,15 @@ body.teams-expanded .session-title {
     padding: 12px;
   }
 
+  body.theme-christmas .top-bar {
+    margin-bottom: 12px;
+  }
+
+  body.theme-christmas .christmas-lights,
+  .christmas-tree {
+    display: none;
+  }
+
   .brand-zone,
   .controls-zone,
   .quote-zone {
@@ -2261,10 +2277,27 @@ body.teams-expanded .session-title {
 
   .brand-zone {
     flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .badge {
+    padding: 3px 5px;
+    font-size: 0.9rem;
   }
 
   #school-name {
-    white-space: normal;
+    font-size: 0.88rem;
+    white-space: nowrap;
+  }
+
+  .school-logo-frame {
+    flex-basis: 36px;
+    height: 34px;
+  }
+
+  .brand-acronym {
+    padding: 3px 4px;
+    font-size: 0.82rem;
   }
 
   .controls-zone {
@@ -2344,5 +2377,11 @@ body.teams-expanded .session-title {
   .teams-header-right {
     flex-wrap: wrap;
     justify-content: flex-end;
+  }
+}
+
+@media (max-width: 360px) {
+  .brand-acronym {
+    display: none;
   }
 }
