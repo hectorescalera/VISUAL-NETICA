@@ -1146,8 +1146,17 @@ function renderizarHistorialEquipos() {
     botonEditar.addEventListener("click", event => {
       event.preventDefault();
       event.stopPropagation();
-      const editor = detalle.querySelector(".team-history-editor");
+      const editor = detalle.querySelector(".team-history-members-editor");
       editor.classList.toggle("hidden");
+    });
+    const botonEditarCalificaciones = document.createElement("button");
+    botonEditarCalificaciones.type = "button";
+    botonEditarCalificaciones.className = "btn-secondary";
+    botonEditarCalificaciones.innerText = "Editar calificaciones";
+    botonEditarCalificaciones.addEventListener("click", event => {
+      event.preventDefault();
+      event.stopPropagation();
+      detalle.querySelector(".team-history-grade-editor").classList.toggle("hidden");
     });
     const botonEliminar = document.createElement("button");
     botonEliminar.type = "button";
@@ -1158,9 +1167,10 @@ function renderizarHistorialEquipos() {
       event.stopPropagation();
       eliminarRegistroEquipo(registro.id);
     });
-    acciones.append(botonEditar, botonEliminar);
+    acciones.append(botonEditar, botonEditarCalificaciones, botonEliminar);
 
     const editor = crearEditorRegistroEquipo(registro);
+    const editorCalificaciones = crearEditorCalificacionesRegistro(registro);
 
     const metadatos = document.createElement("p");
     metadatos.className = "team-history-meta";
@@ -1233,14 +1243,14 @@ function renderizarHistorialEquipos() {
       descargarTabla.setAttribute("aria-expanded", String(!visible));
       descargarTabla.innerText = visible ? "Ver hoja de datos" : "Ocultar hoja de datos";
     });
-    detalle.append(resumen, acciones, editor, metadatos, equipos, descargarTabla, tabla);
+    detalle.append(resumen, acciones, editor, editorCalificaciones, metadatos, equipos, descargarTabla, tabla);
     lista.appendChild(detalle);
   });
 }
 
 function crearEditorRegistroEquipo(registro) {
   const editor = document.createElement("section");
-  editor.className = "team-history-editor hidden";
+  editor.className = "team-history-editor team-history-members-editor hidden";
   const ayuda = document.createElement("p");
   ayuda.innerText = "Edita la lista de cada equipo, un alumno por línea. Esto modifica solo esta versión del historial.";
   const grid = document.createElement("div");
@@ -1295,6 +1305,159 @@ function crearEditorRegistroEquipo(registro) {
   botones.append(guardar, cancelar);
   editor.append(ayuda, grid, botones);
   return editor;
+}
+
+function crearEditorCalificacionesRegistro(registro) {
+  const editor = document.createElement("section");
+  editor.className = "team-history-editor team-history-grade-editor hidden";
+  const ayuda = document.createElement("p");
+  ayuda.innerText = "Escribe una nota para guardarla como corrección manual. Déjala vacía para usar la calificación calculada.";
+  const evaluacionGuardada = historialEvaluacion.find(item => item.clave === registro.clave);
+  const evaluacion = obtenerEvaluacionSnapshot(registro);
+  const evaluacionParaEditar = evaluacionGuardada || evaluacion;
+  const notasManuales = new Map(evaluacionParaEditar ? evaluacionParaEditar.calificaciones.map(item => [item.alumno, item.nota]) : []);
+  const notasActuales = new Map(filasHistorialEquipo(registro).map(fila => [
+    `${fila.Equipo}|${fila.Nombre}`,
+    fila.Calificación
+  ]));
+  const minima = evaluacionParaEditar && Number.isInteger(evaluacionParaEditar.calificacionMinimaIndividual)
+    ? evaluacionParaEditar.calificacionMinimaIndividual
+    : calificacionMinimaFalta;
+  const maxima = evaluacionParaEditar && Number.isInteger(evaluacionParaEditar.calificacionMaximaIndividual)
+    ? evaluacionParaEditar.calificacionMaximaIndividual
+    : evaluacionParaEditar && Number.isInteger(evaluacionParaEditar.calificacionMaxima)
+      ? evaluacionParaEditar.calificacionMaxima
+      : calificacionMaximaAjustes;
+  const tabla = document.createElement("table");
+  tabla.className = "team-history-grade-edit-table";
+  const encabezado = tabla.createTHead().insertRow();
+  ["Alumno", "Actual", "Corrección"].forEach(titulo => {
+    const celda = document.createElement("th");
+    celda.innerText = titulo;
+    encabezado.appendChild(celda);
+  });
+  const cuerpo = tabla.createTBody();
+  const entradas = [];
+
+  registro.equipos.forEach((miembros, indiceEquipo) => {
+    miembros.forEach(alumno => {
+      const equipo = `Equipo ${indiceEquipo + 1}`;
+      const fila = cuerpo.insertRow();
+      fila.insertCell().innerText = alumno;
+      const notaActual = notasActuales.get(`${equipo}|${alumno}`);
+      fila.insertCell().innerText = notaActual === undefined || notaActual === "" ? "—" : String(notaActual);
+      const celdaCorreccion = fila.insertCell();
+      const input = document.createElement("input");
+      input.type = "number";
+      input.min = String(minima);
+      input.max = String(maxima);
+      input.step = "1";
+      input.value = notasManuales.has(alumno) ? String(notasManuales.get(alumno)) : "";
+      input.placeholder = "Automática";
+      input.setAttribute("aria-label", `Corrección manual de calificación para ${alumno}`);
+      input.addEventListener("input", () => input.setCustomValidity(""));
+      celdaCorreccion.appendChild(input);
+      entradas.push({ alumno, input });
+    });
+  });
+
+  const botones = document.createElement("div");
+  botones.className = "team-history-record-actions";
+  const guardar = document.createElement("button");
+  guardar.type = "button";
+  guardar.className = "btn-secondary";
+  guardar.innerText = "Guardar calificaciones";
+  guardar.addEventListener("click", () => {
+    const calificacionesNuevas = new Map(notasManuales);
+    for (const { alumno, input } of entradas) {
+      if (input.value.trim() === "") {
+        calificacionesNuevas.delete(alumno);
+        continue;
+      }
+      const nota = input.valueAsNumber;
+      if (!Number.isInteger(nota) || nota < minima || nota > maxima) {
+        input.setCustomValidity(`Ingresa una calificación entera entre ${minima} y ${maxima}.`);
+        input.reportValidity();
+        return;
+      }
+      calificacionesNuevas.set(alumno, nota);
+    }
+
+    if (!window.confirm(`¿Guardar las correcciones de calificaciones de ${registro.grupoNombre} del ${registro.fecha}?`)) return;
+    const base = evaluacionGuardada || evaluacion || crearEvaluacionBaseHistorial(registro);
+    const actualizado = {
+      ...base,
+      calificaciones: Array.from(calificacionesNuevas, ([alumno, nota]) => ({ alumno, nota })),
+      actualizadoEn: new Date().toISOString(),
+      editadoManualmente: true
+    };
+    if (!guardarCorreccionEvaluacion(actualizado)) return;
+
+    if (claveSesionEquipos === registro.clave) {
+      calificacionesManualesActuales = calificacionesNuevas;
+      mostrarEquipos(equiposActuales);
+    }
+    renderizarHistorialEquipos();
+  });
+  const cancelar = document.createElement("button");
+  cancelar.type = "button";
+  cancelar.className = "btn-secondary";
+  cancelar.innerText = "Cancelar";
+  cancelar.addEventListener("click", () => editor.classList.add("hidden"));
+  botones.append(guardar, cancelar);
+  editor.append(ayuda, tabla, botones);
+  return editor;
+}
+
+function crearEvaluacionBaseHistorial(registro) {
+  return {
+    clave: registro.clave,
+    grupoId: registro.grupoId,
+    grupoNombre: registro.grupoNombre,
+    dia: registro.dia,
+    fecha: registro.fecha,
+    inicio: registro.inicio,
+    fin: registro.fin,
+    cantidadEquipos: registro.cantidadEquipos,
+    equipos: registro.equipos.map(equipo => [...equipo]),
+    resultadosEquipos: Array(registro.cantidadEquipos).fill("pendiente"),
+    calificaciones: [],
+    ajustes: [],
+    calificacionMinima: calificacionMinimaFalta,
+    calificacionMaxima: calificacionMaximaAjustes,
+    calificacionMinimaIndividual: calificacionMinimaFalta,
+    calificacionMaximaIndividual: calificacionMaximaAjustes,
+    calificacionPredeterminadaIndividual,
+    calificacionMinimaEquipo,
+    calificacionMaximaEquipo,
+    calificacionPredeterminadaEquipo,
+    cerrada: false,
+    actualizadoEn: new Date().toISOString()
+  };
+}
+
+function guardarCorreccionEvaluacion(registro) {
+  if (!esRegistroEvaluacionValido(registro)) {
+    alert("No se pudo guardar la corrección: los datos de calificación no son válidos.");
+    return false;
+  }
+
+  const indice = historialEvaluacion.findIndex(item => item.clave === registro.clave);
+  const historialAnterior = historialEvaluacion;
+  const historialNuevo = [...historialEvaluacion];
+  if (indice === -1) historialNuevo.push(registro);
+  else historialNuevo[indice] = registro;
+
+  try {
+    localStorage.setItem(CLAVE_REGISTRO_EVALUACION, JSON.stringify(historialNuevo));
+    historialEvaluacion = historialNuevo;
+    return true;
+  } catch (error) {
+    console.error("No se pudo guardar la corrección de calificaciones", error);
+    alert("No se pudieron guardar las calificaciones. Revisa el espacio disponible del navegador.");
+    historialEvaluacion = historialAnterior;
+    return false;
+  }
 }
 
 function eliminarRegistroEquipo(id) {
@@ -1605,11 +1768,15 @@ function filasHistorialEquiposParaExcel(registros) {
 }
 
 function obtenerEvaluacionSnapshot(registro) {
-  if (registro.evaluacion) return registro.evaluacion;
+  const evaluacionActual = historialEvaluacion.find(item => item.clave === registro.clave);
   const ultimo = obtenerUltimoRegistroEquipo(registro.clave);
-  return ultimo && ultimo.id === registro.id
-    ? historialEvaluacion.find(item => item.clave === registro.clave)
-    : null;
+  if (evaluacionActual && evaluacionActual.editadoManualmente) {
+    const base = registro.evaluacion
+      || (ultimo && ultimo.id === registro.id ? evaluacionActual : crearEvaluacionBaseHistorial(registro));
+    return { ...base, calificaciones: evaluacionActual.calificaciones };
+  }
+  if (registro.evaluacion) return registro.evaluacion;
+  return ultimo && ultimo.id === registro.id ? evaluacionActual : null;
 }
 
 function crearLibroHistorial(registros) {
@@ -2727,7 +2894,7 @@ function cerrarSesionActual(motivoCierre = "manual") {
     actualizarAvisoCierrePendiente();
     return false;
   }
-  if (!finalizarAsistenciaActual()) return false;
+  if (motivoCierre === "horario" && !asistenciaTomada && !completarAsistenciaAutomatica()) return false;
   if (!guardarRegistroEvaluacion(
     resultadosEquiposActuales,
     calificacionesManualesActuales,
@@ -2853,9 +3020,6 @@ function crearRegistroAsistencia(estados, tomada) {
 
 function finalizarAsistenciaActual() {
   const estadosFinales = new Map(asistenciaActual);
-  parsearListaAlumnos(document.getElementById("input-students").value).forEach(alumno => {
-    if (!estadosFinales.has(alumno)) estadosFinales.set(alumno, "presente");
-  });
   const registro = crearRegistroAsistencia(estadosFinales, true);
   if (!registro || !guardarRegistroAsistencia(registro)) return false;
 
@@ -2865,6 +3029,22 @@ function finalizarAsistenciaActual() {
   actualizarResumenAsistencia();
   mostrarEquipos(equiposActuales);
   renderizarHistorialAsistencia();
+  return true;
+}
+
+function completarAsistenciaAutomatica() {
+  const alumnos = parsearListaAlumnos(document.getElementById("input-students").value);
+  if (alumnos.length === 0) return true;
+
+  const estadosFinales = new Map(asistenciaActual);
+  alumnos.forEach(alumno => {
+    if (!estadosFinales.has(alumno)) estadosFinales.set(alumno, "presente");
+  });
+  const registro = crearRegistroAsistencia(estadosFinales, true);
+  if (!registro || !guardarRegistroAsistencia(registro)) return false;
+
+  asistenciaActual = estadosFinales;
+  asistenciaTomada = true;
   return true;
 }
 
@@ -2968,6 +3148,19 @@ function renderizarHistorialAsistencia() {
     metadatos.className = "attendance-history-meta";
     const tomada = registro.tomada !== false;
     metadatos.innerText = `${registro.inicio}–${registro.fin} · ${formatearResumenAsistencia(contarAsistencia(registro.alumnos, estados, tomada))}`;
+    const acciones = document.createElement("div");
+    acciones.className = "team-history-record-actions";
+    const editar = document.createElement("button");
+    editar.type = "button";
+    editar.className = "btn-secondary";
+    editar.innerText = "Editar asistencia";
+    editar.addEventListener("click", event => {
+      event.preventDefault();
+      event.stopPropagation();
+      detalle.querySelector(".attendance-history-editor").classList.toggle("hidden");
+    });
+    acciones.appendChild(editar);
+    const editor = crearEditorRegistroAsistencia(registro);
 
     const tabla = document.createElement("table");
     tabla.className = "attendance-history-table";
@@ -2984,9 +3177,89 @@ function renderizarHistorialAsistencia() {
       );
     });
 
-    detalle.append(resumen, metadatos, tabla);
+    detalle.append(resumen, metadatos, acciones, editor, tabla);
     lista.appendChild(detalle);
   });
+}
+
+function crearEditorRegistroAsistencia(registro) {
+  const editor = document.createElement("section");
+  editor.className = "team-history-editor attendance-history-editor hidden";
+  const ayuda = document.createElement("p");
+  ayuda.innerText = "Corrige el estado de cada alumno. En una lista cerrada, un alumno sin marcar se cuenta como falta.";
+  const estados = new Map(registro.marcas.map(marca => [marca.alumno, marca.estado]));
+  const tabla = document.createElement("table");
+  tabla.className = "attendance-history-table";
+  const encabezado = tabla.createTHead().insertRow();
+  ["Alumno", "Asistencia"].forEach(titulo => {
+    const celda = document.createElement("th");
+    celda.innerText = titulo;
+    encabezado.appendChild(celda);
+  });
+  const cuerpo = tabla.createTBody();
+  const entradas = [];
+  registro.alumnos.forEach(alumno => {
+    const fila = cuerpo.insertRow();
+    fila.insertCell().innerText = alumno;
+    const celdaEstado = fila.insertCell();
+    const selector = document.createElement("select");
+    selector.setAttribute("aria-label", `Asistencia de ${alumno}`);
+    const opciones = [...ESTADOS_ASISTENCIA];
+    if (estados.get(alumno) === "retardo") {
+      opciones.push(ESTADOS_ASISTENCIA_ANTERIORES.find(estado => estado.valor === "retardo"));
+    }
+    opciones.forEach(estado => {
+      const opcion = document.createElement("option");
+      opcion.value = estado.valor;
+      opcion.innerText = estado.etiqueta;
+      selector.appendChild(opcion);
+    });
+    selector.value = estados.get(alumno) || "";
+    celdaEstado.appendChild(selector);
+    entradas.push({ alumno, selector });
+  });
+
+  const botones = document.createElement("div");
+  botones.className = "team-history-record-actions";
+  const guardar = document.createElement("button");
+  guardar.type = "button";
+  guardar.className = "btn-secondary";
+  guardar.innerText = "Guardar asistencia";
+  guardar.addEventListener("click", () => {
+    if (!window.confirm(`¿Guardar las correcciones de asistencia de ${registro.grupoNombre} del ${registro.fecha}?`)) return;
+    const estadosNuevos = new Map(estados);
+    entradas.forEach(({ alumno, selector }) => {
+      if (selector.value) estadosNuevos.set(alumno, selector.value);
+      else estadosNuevos.delete(alumno);
+    });
+    const actualizado = {
+      ...registro,
+      marcas: Array.from(estadosNuevos, ([alumno, estado]) => ({ alumno, estado })),
+      actualizadoEn: new Date().toISOString(),
+      editadoManualmente: true
+    };
+    if (!guardarRegistroAsistencia(actualizado)) return;
+
+    if (claveSesionEquipos === registro.clave) {
+      asistenciaActual = new Map(
+        actualizado.marcas.map(marca => [marca.alumno, normalizarEstadoAsistencia(marca.estado)])
+      );
+      asistenciaTomada = actualizado.tomada !== false;
+      actualizarResumenAsistencia();
+      mostrarEquipos(equiposActuales);
+    }
+    renderizarHistorialAsistencia();
+    const modalEquipos = document.getElementById("team-history-modal");
+    if (!modalEquipos.classList.contains("hidden")) renderizarHistorialEquipos();
+  });
+  const cancelar = document.createElement("button");
+  cancelar.type = "button";
+  cancelar.className = "btn-secondary";
+  cancelar.innerText = "Cancelar";
+  cancelar.addEventListener("click", () => editor.classList.add("hidden"));
+  botones.append(guardar, cancelar);
+  editor.append(ayuda, tabla, botones);
+  return editor;
 }
 
 // GUARDADO DE LA LISTA DE ALUMNOS DEL GRUPO ACTIVO
