@@ -155,7 +155,7 @@ document.addEventListener("DOMContentLoaded", () => {
   revisarHorarioAutomatico();
   actualizarResumenAsistencia();
   actualizarControlesEvaluacion();
-  renderizarHistorialAsistencia();
+  renderizarHistorialAsistenciaSiVisible();
 
   // Al editar el cuadro de alumnos, se guarda en la lista del grupo activo
   document.getElementById("input-students").addEventListener("input", () => {
@@ -308,7 +308,7 @@ function aplicarCambioGrupo(grupoKey, seleccionManual = false) {
     mostrarEquipos([]);
     actualizarResumenAsistencia();
     actualizarControlesEvaluacion();
-    renderizarHistorialAsistencia();
+    renderizarHistorialAsistenciaSiVisible();
     actualizarEstadoEquipos("Selecciona un grupo para sortear o fijar equipos.");
     return;
   }
@@ -983,7 +983,7 @@ function fijarEquiposActuales() {
   registroEquiposActualId = registro.id;
   mostrarEquipos(equiposActuales);
   actualizarEstadoEquipos("Equipos fijados para esta sesión y guardados en el historial.");
-  renderizarHistorialEquipos();
+  renderizarHistorialEquiposSiVisible();
 }
 
 function desfijarEquiposSesion() {
@@ -998,7 +998,7 @@ function desfijarEquiposSesion() {
 
   mostrarEquipos(equiposActuales);
   actualizarEstadoEquipos("Equipos desfijados. Puedes mover alumnos sin perder la evaluación y volver a fijarlos.");
-  renderizarHistorialEquipos();
+  renderizarHistorialEquiposSiVisible();
 }
 
 function abrirHistorialEquipos() {
@@ -2105,7 +2105,7 @@ function reiniciarCicloEscolar() {
   mostrarEquipos(equiposActuales);
   renderizarEditorGrupos();
   renderizarHistorialEquipos();
-  renderizarHistorialAsistencia();
+  renderizarHistorialAsistenciaSiVisible();
   actualizarResumenAsistencia();
   actualizarControlesEvaluacion();
   actualizarEstadoEquipos("Ciclo escolar reiniciado. Configura los grupos y alumnos para comenzar.");
@@ -2290,7 +2290,7 @@ function cargarAsistenciaSesionActual() {
   asistenciaTomada = Boolean(registro && registro.tomada !== false);
   modoAsistenciaActivo = false;
   actualizarResumenAsistencia();
-  renderizarHistorialAsistencia();
+  renderizarHistorialAsistenciaSiVisible();
   mostrarEquipos(equiposActuales);
 }
 
@@ -2638,7 +2638,7 @@ function ajustarCalificacion(alumno, cantidad) {
   nuevosAjustes.set(alumno, nuevoAjuste);
   if (!guardarRegistroEvaluacion(resultadosEquiposActuales, calificacionesManualesActuales, nuevosAjustes)) return;
   ajustesCalificacionActuales = nuevosAjustes;
-  mostrarEquipos(equiposActuales);
+  actualizarControlCalificacionEnEquipos(alumno, obtenerNumeroEquipoAlumno(alumno));
 }
 
 function guardarResultadoEquipo(numeroEquipo, resultado) {
@@ -2651,7 +2651,7 @@ function guardarResultadoEquipo(numeroEquipo, resultado) {
   if (!guardarRegistroEvaluacion(resultadosNuevos, calificacionesManualesActuales)) return;
 
   resultadosEquiposActuales = resultadosNuevos;
-  mostrarEquipos(equiposActuales);
+  actualizarResultadoEquipoEnEquipos(numeroEquipo);
 }
 
 function guardarCalificacionManual(alumno, input) {
@@ -2672,7 +2672,7 @@ function guardarCalificacionManual(alumno, input) {
 
   if (!guardarRegistroEvaluacion(resultadosEquiposActuales, calificacionesNuevas, ajustesCalificacionActuales)) return;
   calificacionesManualesActuales = calificacionesNuevas;
-  mostrarEquipos(equiposActuales);
+  actualizarControlCalificacionEnEquipos(alumno, obtenerNumeroEquipoAlumno(alumno));
 }
 
 function crearRegistroEvaluacion(
@@ -2717,6 +2717,38 @@ function crearRegistroEvaluacion(
     motivoCierre,
     actualizadoEn: new Date().toISOString()
   };
+}
+
+function obtenerNumeroEquipoAlumno(alumno) {
+  const indiceEquipo = equiposActuales.findIndex(miembros => miembros.includes(alumno));
+  return indiceEquipo === -1 ? null : indiceEquipo + 1;
+}
+
+function actualizarControlCalificacionEnEquipos(alumno, numeroEquipo) {
+  if (!numeroEquipo) return;
+  const fila = Array.from(document.querySelectorAll("#teams-grid-content .team-members-list li"))
+    .find(item => item.firstChild && item.firstChild.textContent === alumno);
+  if (!fila) return;
+
+  const controlActual = fila.querySelector(".grade-indicator, .grade-controls");
+  const controlNuevo = crearControlCalificacion(alumno, numeroEquipo);
+  if (controlActual) controlActual.replaceWith(controlNuevo);
+  else fila.appendChild(controlNuevo);
+}
+
+function actualizarResultadoEquipoEnEquipos(numeroEquipo) {
+  const equipo = document.getElementById(`team-${numeroEquipo}`);
+  if (!equipo) return;
+
+  const titulo = equipo.previousElementSibling;
+  const controlActual = titulo && titulo.querySelector(".team-result-indicator, .team-result-controls");
+  const controlNuevo = crearControlResultadoEquipo(numeroEquipo);
+  if (controlActual) controlActual.replaceWith(controlNuevo);
+  else if (titulo) titulo.appendChild(controlNuevo);
+
+  (equiposActuales[numeroEquipo - 1] || []).forEach(alumno =>
+    actualizarControlCalificacionEnEquipos(alumno, numeroEquipo)
+  );
 }
 
 function guardarRegistroEvaluacion(
@@ -3028,7 +3060,7 @@ function finalizarAsistenciaActual() {
   modoAsistenciaActivo = false;
   actualizarResumenAsistencia();
   mostrarEquipos(equiposActuales);
-  renderizarHistorialAsistencia();
+  renderizarHistorialAsistenciaSiVisible();
   return true;
 }
 
@@ -3062,7 +3094,6 @@ function guardarEstadoAsistencia(alumno, valor) {
   asistenciaActual = nuevosEstados;
   actualizarMarcaAsistenciaEnEquipos(alumno);
   actualizarResumenAsistencia();
-  renderizarHistorialAsistencia();
 }
 
 function actualizarMarcaAsistenciaEnEquipos(alumno) {
@@ -3180,6 +3211,16 @@ function renderizarHistorialAsistencia() {
     detalle.append(resumen, metadatos, acciones, editor, tabla);
     lista.appendChild(detalle);
   });
+}
+
+function renderizarHistorialAsistenciaSiVisible() {
+  const modal = document.getElementById("attendance-history-modal");
+  if (!modal.classList.contains("hidden")) renderizarHistorialAsistencia();
+}
+
+function renderizarHistorialEquiposSiVisible() {
+  const modal = document.getElementById("team-history-modal");
+  if (!modal.classList.contains("hidden")) renderizarHistorialEquipos();
 }
 
 function crearEditorRegistroAsistencia(registro) {
