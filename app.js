@@ -1106,7 +1106,7 @@ function renderizarHistorialEquipos() {
     detalle.className = "team-history-record";
     const ultimoRegistro = obtenerUltimoRegistroEquipo(registro.clave);
     const registroAsistencia = historialAsistencia.find(item => item.clave === registro.clave);
-    const asistenciaCerrada = Boolean(registroAsistencia && registroAsistencia.tomada !== false);
+    const asistenciaCerrada = asistenciaEstaTomada(registroAsistencia);
     const estadosAsistencia = new Map(
       registroAsistencia ? registroAsistencia.marcas.map(marca => [marca.alumno, marca.estado]) : []
     );
@@ -1647,7 +1647,7 @@ function esFechaISOValida(fecha) {
 function filasHistorialEquipo(registro) {
   const evaluacion = obtenerEvaluacionSnapshot(registro);
   const asistencia = historialAsistencia.find(item => item.clave === registro.clave);
-  const listaCerrada = Boolean(asistencia && asistencia.tomada !== false);
+  const listaCerrada = asistenciaEstaTomada(asistencia);
   const minimaIndividual = evaluacion && Number.isInteger(evaluacion.calificacionMinimaIndividual)
     ? evaluacion.calificacionMinimaIndividual
     : evaluacion && Number.isInteger(evaluacion.calificacionMinima)
@@ -1901,7 +1901,7 @@ function crearHojaSabanaGrupo(sesiones) {
       const estado = datos.registroAsistencia.marcas.find(marca => marca.alumno === alumno)?.estado || "";
       return obtenerValorAsistenciaReporte(
         estado,
-        datos.registroAsistencia.tomada !== false
+        asistenciaEstaTomada(datos.registroAsistencia)
       );
     }),
     ...sesionesEtiquetadas.map(datos =>
@@ -2255,6 +2255,10 @@ function cargarHistorialAsistencia() {
   }
 }
 
+function asistenciaEstaTomada(registro) {
+  return Boolean(registro && registro.tomada === true);
+}
+
 function esRegistroAsistenciaValido(registro) {
   const estadosValidos = ESTADOS_ASISTENCIA
     .map(estado => estado.valor)
@@ -2287,7 +2291,7 @@ function cargarAsistenciaSesionActual() {
       ? registro.marcas.map(marca => [marca.alumno, normalizarEstadoAsistencia(marca.estado)])
       : []
   );
-  asistenciaTomada = Boolean(registro && registro.tomada !== false);
+  asistenciaTomada = asistenciaEstaTomada(registro);
   modoAsistenciaActivo = false;
   actualizarResumenAsistencia();
   renderizarHistorialAsistenciaSiVisible();
@@ -3177,7 +3181,7 @@ function renderizarHistorialAsistencia() {
     const estados = new Map(registro.marcas.map(marca => [marca.alumno, marca.estado]));
     const metadatos = document.createElement("p");
     metadatos.className = "attendance-history-meta";
-    const tomada = registro.tomada !== false;
+    const tomada = asistenciaEstaTomada(registro);
     metadatos.innerText = `${registro.inicio}–${registro.fin} · ${formatearResumenAsistencia(contarAsistencia(registro.alumnos, estados, tomada))}`;
     const acciones = document.createElement("div");
     acciones.className = "team-history-record-actions";
@@ -3285,7 +3289,7 @@ function crearEditorRegistroAsistencia(registro) {
       asistenciaActual = new Map(
         actualizado.marcas.map(marca => [marca.alumno, normalizarEstadoAsistencia(marca.estado)])
       );
-      asistenciaTomada = actualizado.tomada !== false;
+      asistenciaTomada = asistenciaEstaTomada(actualizado);
       actualizarResumenAsistencia();
       mostrarEquipos(equiposActuales);
     }
